@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Junk Incremental — Game Design Document</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --paper: #F2EDE0;
+    --surface: #E8E1CE;
+    --deep: #1A1812;
+    --rust: #C4501A;
+    --gold: #B8901A;
+    --green: #4A7A3A;
+    --muted: #6E6454;
+    --border: #C8BEA6;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Space Grotesk', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--deep);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 32px 80px;
+  }
+
+  /* ── COVER ── */
+  .cover {
+    border: 2px solid var(--deep);
+    padding: 48px 40px 40px;
+    margin-bottom: 64px;
+    position: relative;
+    background: var(--surface);
+  }
+  .cover::before {
+    content: '';
+    position: absolute;
+    top: 5px; left: 5px; right: -5px; bottom: -5px;
+    border: 1.5px solid var(--border);
+    z-index: -1;
+  }
+  .cover-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--rust);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .cover-title {
+    font-size: 64px;
+    font-weight: 700;
+    line-height: 1.0;
+    letter-spacing: -2px;
+    color: var(--deep);
+    margin-bottom: 8px;
+  }
+  .cover-title span { color: var(--rust); }
+  .cover-sub {
+    font-size: 17px;
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 32px;
+    font-family: var(--mono);
+  }
+  .cover-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+  }
+  .cover-meta-item label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .cover-meta-item span {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .cover-stamp {
+    position: absolute;
+    top: 40px;
+    right: 40px;
+    width: 72px;
+    height: 72px;
+    border: 3px solid var(--rust);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(-12deg);
+    opacity: 0.7;
+  }
+  .cover-stamp span {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--rust);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    line-height: 1.4;
+  }
+
+  /* ── DIVIDER ── */
+  .scrap-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 48px 0 32px;
+  }
+  .scrap-divider::before, .scrap-divider::after {
+    content: '';
+    flex: 1;
+    height: 1.5px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--border) 0px, var(--border) 8px,
+      transparent 8px, transparent 12px
+    );
+  }
+  .scrap-divider-icon {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* ── SECTIONS ── */
+  .section { margin-bottom: 56px; }
+  .section-eyebrow {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--rust);
+    margin-bottom: 6px;
+  }
+  h2 {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    margin-bottom: 20px;
+    color: var(--deep);
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--deep);
+    margin: 28px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1.5px solid var(--border);
+  }
+  h4 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--deep);
+    margin: 18px 0 6px;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  p { margin-bottom: 12px; color: var(--deep); }
+
+  /* ── CALLOUT ── */
+  .callout {
+    border-left: 3px solid var(--rust);
+    padding: 14px 18px;
+    background: var(--surface);
+    margin: 20px 0;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .callout strong { color: var(--deep); font-style: normal; }
+
+  /* ── LOOP BOX ── */
+  .loop-box {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: wrap;
+    margin: 24px 0;
+    padding: 20px;
+    background: var(--deep);
+    border-radius: 2px;
+  }
+  .loop-step {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #F2EDE0;
+    padding: 8px 14px;
+    background: #2A2518;
+    border: 1px solid #3A3224;
+    white-space: nowrap;
+  }
+  .loop-arrow {
+    font-family: var(--mono);
+    color: var(--rust);
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .loop-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: #6E6050;
+    text-align: center;
+    width: 100%;
+    margin-top: 12px;
+    text-transform: uppercase;
+  }
+
+  /* ── CURRENCY CARDS ── */
+  .currency-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .currency-card {
+    border: 1.5px solid var(--border);
+    padding: 16px;
+    background: white;
+    position: relative;
+  }
+  .currency-card .cc-tier {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    padding: 2px 6px;
+    text-transform: uppercase;
+  }
+  .cc-base { background: #EAF3DE; color: #3B6D11; }
+  .cc-mid { background: #FFF3CD; color: #856404; }
+  .cc-late { background: #F3E6FF; color: #6A1B8A; }
+  .currency-card .cc-icon { font-size: 26px; margin-bottom: 8px; display: block; }
+  .currency-card .cc-name { font-weight: 700; font-size: 15px; margin-bottom: 3px; }
+  .currency-card .cc-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ── SCAVENGER TABLE ── */
+  .scav-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 13px;
+  }
+  .scav-table th {
+    background: var(--deep);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 10px 12px;
+    text-align: left;
+  }
+  .scav-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .scav-table tr:nth-child(even) td { background: var(--surface); }
+  .scav-table tr:hover td { background: #EDE8D8; }
+
+  /* ── UPGRADE TIER TABLE ── */
+  .tier-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+  .tier-badge {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid;
+    flex-shrink: 0;
+  }
+  .tier-s { border-color: var(--gold); color: var(--gold); }
+  .tier-a { border-color: #3A7A9A; color: #3A7A9A; }
+  .tier-b { border-color: var(--green); color: var(--green); }
+  .tier-c { border-color: var(--muted); color: var(--muted); }
+
+  .tier-content { flex: 1; }
+  .tier-name { font-weight: 700; font-size: 14px; }
+  .tier-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ── UNIQUE SYSTEM BLOCKS ── */
+  .unique-block {
+    border: 2px solid var(--deep);
+    padding: 24px 28px;
+    margin: 20px 0;
+    position: relative;
+    background: white;
+  }
+  .unique-block::before {
+    content: 'UNIQUE SYSTEM';
+    position: absolute;
+    top: -11px;
+    left: 20px;
+    background: var(--rust);
+    color: white;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    padding: 2px 8px;
+    font-weight: 700;
+  }
+  .unique-block h3 { border-bottom: none; margin-top: 0; font-size: 20px; }
+  .unique-number {
+    font-family: var(--mono);
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--border);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  /* ── CONTRAPTION RARITY ── */
+  .rarity-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .rarity-card {
+    padding: 12px 10px;
+    text-align: center;
+    border: 1.5px solid var(--border);
+    font-size: 12px;
+  }
+  .rarity-card .r-icon { font-size: 20px; display: block; margin-bottom: 4px; }
+  .rarity-card .r-name { font-weight: 700; font-size: 11px; margin-bottom: 2px; }
+  .rarity-card .r-sub { font-size: 10px; color: var(--muted); }
+  .r-rusted { background: #F5F5F0; }
+  .r-bent { background: #EAF3DE; }
+  .r-functional { background: #E6F1FB; }
+  .r-custom { background: #FFF0F5; }
+  .r-mastercraft { background: #FDF5E0; border-color: var(--gold); }
+
+  /* ── EVENTS ── */
+  .event-list { margin: 16px 0; }
+  .event-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .event-item:last-child { border-bottom: none; }
+  .event-icon {
+    font-size: 24px;
+    min-width: 36px;
+    text-align: center;
+    line-height: 1;
+    margin-top: 2px;
+  }
+  .event-name { font-weight: 700; font-size: 14px; }
+  .event-duration {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--rust);
+    margin-left: 8px;
+    letter-spacing: 0.5px;
+  }
+  .event-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 2px; }
+  .event-reward {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--surface);
+    padding: 2px 8px;
+    margin-top: 5px;
+    display: inline-block;
+    border-left: 2px solid var(--gold);
+  }
+
+  /* ── OVERFLOW VISUAL ── */
+  .overflow-diagram {
+    background: var(--deep);
+    color: var(--paper);
+    padding: 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin: 16px 0;
+    line-height: 2;
+  }
+  .overflow-diagram .bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+  .overflow-diagram .bar-label { min-width: 120px; color: #A09080; }
+  .overflow-diagram .bar-fill {
+    height: 18px;
+    background: var(--rust);
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-size: 10px;
+    color: white;
+    white-space: nowrap;
+  }
+  .overflow-diagram .bar-overflow { background: var(--gold); color: var(--deep); }
+  .overflow-note { color: #C0B090; font-size: 11px; margin-top: 8px; }
+
+  /* ── PRESTIGE LAYERS ── */
+  .layer-block {
+    border: 1.5px solid var(--border);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .layer-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border-bottom: 1.5px solid var(--border);
+  }
+  .layer-num {
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--rust);
+    min-width: 40px;
+  }
+  .layer-title { font-size: 17px; font-weight: 700; }
+  .layer-unlock {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-align: right;
+  }
+  .layer-body { padding: 16px 18px; }
+  .layer-body ul {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+  }
+  .layer-body ul li {
+    font-size: 13px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .layer-body ul li::before {
+    content: '→  ';
+    font-family: var(--mono);
+    color: var(--rust);
+    font-size: 11px;
+  }
+  .layer-currencies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .layer-cur-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    background: var(--deep);
+    color: var(--paper);
+    letter-spacing: 0.5px;
+  }
+
+  /* ── STATS GRID ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .stat-item {
+    padding: 10px 12px;
+    background: var(--surface);
+    border-left: 3px solid var(--border);
+    font-size: 12px;
+  }
+  .stat-item.key { border-left-color: var(--rust); }
+  .stat-name { font-weight: 700; font-size: 12px; }
+  .stat-desc { color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+  /* ── BONUS TABLE ── */
+  .bonus-rows { border: 1.5px solid var(--border); overflow: hidden; margin: 16px 0; }
+  .bonus-row {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 14px;
+  }
+  .bonus-row:last-child { border-bottom: none; }
+  .bonus-row:nth-child(even) { background: var(--surface); }
+  .bonus-source { flex: 1; font-size: 14px; font-weight: 500; }
+  .bonus-source small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .bonus-amount {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--rust);
+    text-align: right;
+  }
+
+  /* ── FUSION TABLE ── */
+  .fusion-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 16px 0;
+  }
+  .fusion-table th {
+    background: var(--deep);
+    color: var(--paper);
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-align: left;
+  }
+  .fusion-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .fusion-table .chance { font-family: var(--mono); font-weight: 700; }
+  .fusion-table .chance.high { color: var(--green); }
+  .fusion-table .chance.med { color: var(--gold); }
+  .fusion-table .chance.low { color: var(--rust); }
+
+  /* ── ROADMAP ── */
+  .roadmap { margin: 16px 0; }
+  .road-item {
+    display: flex;
+    gap: 20px;
+    padding: 14px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .road-item:last-child { border-bottom: none; }
+  .road-ver {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    min-width: 48px;
+    color: var(--rust);
+  }
+  .road-title { font-weight: 700; margin-bottom: 3px; }
+  .road-features { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* ── CODE BLOCKS ── */
+  .code-block {
+    background: var(--deep);
+    color: #A8E6CF;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 16px 20px;
+    margin: 12px 0;
+    line-height: 1.8;
+    border-left: 3px solid var(--rust);
+  }
+  .code-block .comment { color: #5A5A4A; }
+  .code-block .key { color: #F5C842; }
+  .code-block .val { color: #A8E6CF; }
+
+  /* ── FOOTER ── */
+  .gdd-footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 2px solid var(--deep);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .gdd-footer h4 { color: var(--deep); margin-bottom: 8px; letter-spacing: 0.5px; }
+  .credits-line { padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .credits-role { color: var(--rust); font-size: 10px; display: block; margin-top: 1px; }
+
+  /* ── TOC ── */
+  .toc {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    padding: 24px 28px;
+    margin-bottom: 48px;
+  }
+  .toc-title { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .toc-list { list-style: none; columns: 2; column-gap: 24px; }
+  .toc-list li { padding: 4px 0; border-bottom: 1px dotted var(--border); font-size: 13px; }
+  .toc-list li span { float: right; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* ── UTILS ── */
+  .tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-right: 4px;
+    margin-top: 3px;
+  }
+  .tag.rust { background: #FAEAE0; border-color: var(--rust); color: var(--rust); }
+  .tag.gold { background: #FDF5E0; border-color: var(--gold); color: var(--gold); }
+  .tag.green { background: #EAF3DE; border-color: var(--green); color: var(--green); }
+
+  ul.checklist { list-style: none; margin: 12px 0; }
+  ul.checklist li {
+    padding: 5px 0;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+  }
+  ul.checklist li::before { content: '◇  '; color: var(--rust); font-family: var(--mono); }
+  ul.checklist li.done::before { content: '◆  '; color: var(--green); }
+
+  @media (max-width: 600px) {
+    body { padding: 24px 16px 48px; }
+    .cover-title { font-size: 40px; }
+    .rarity-grid { grid-template-columns: repeat(3, 1fr); }
+    .layer-body ul { grid-template-columns: 1fr; }
+    .toc-list { columns: 1; }
+    .gdd-footer { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="cover-stamp"><span>GDD<br>v1.0<br>DRAFT</span></div>
+  <p class="cover-eyebrow">// Game Design Document — Roblox Incremental</p>
+  <h1 class="cover-title">JUNK<br><span>INCREMENTAL</span></h1>
+  <p class="cover-sub">"One man's trash is another man's meta."</p>
+  <div class="cover-meta">
+    <div class="cover-meta-item">
+      <label>Genre</label>
+      <span>Incremental / Idle Sim</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Platform</label>
+      <span>Roblox</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Target Audience</label>
+      <span>Ages 10+, idle fans</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Doc Version</label>
+      <span>1.0 — Initial Design</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Status</label>
+      <span>Pre-Production</span>
+    </div>
+  </div>
+</div>
+
+<!-- TABLE OF CONTENTS -->
+<div class="toc">
+  <p class="toc-title">// Contents</p>
+  <ul class="toc-list">
+    <li>Overview &amp; Core Concept <span>§01</span></li>
+    <li>Core Loop <span>§02</span></li>
+    <li>Currencies (8 total) <span>§03</span></li>
+    <li>Scavengers — Production Units <span>§04</span></li>
+    <li>Upgrades System <span>§05</span></li>
+    <li>Contraptions (Gacha System) <span>§06</span></li>
+    <li>Unique: Dump Events ★ <span>§07</span></li>
+    <li>Unique: Overflow Mechanic ★ <span>§08</span></li>
+    <li>Unique: Junk Fusion ★ <span>§09</span></li>
+    <li>Prestige &amp; Layers <span>§10</span></li>
+    <li>Stats Reference <span>§11</span></li>
+    <li>Bonuses &amp; Perks <span>§12</span></li>
+    <li>Release Roadmap <span>§13</span></li>
+    <li>Credits Template <span>§14</span></li>
+  </ul>
+</div>
+
+
+<!-- §01 OVERVIEW -->
+<div class="section">
+  <p class="section-eyebrow">§01 — Overview</p>
+  <h2>Core Concept</h2>
+
+  <p>Junk Incremental is a Roblox idle simulator set in a chaotic, ever-growing scrapyard. Players hire Scavengers to collect <strong>Scrap</strong>, spend it on hundreds of Upgrades, discover powerful <strong>Contraptions</strong> hidden in the junk piles, and Prestige through multiple layers to build the ultimate Junk Empire.</p>
+
+  <p>The game shares DNA with classic incremental games but introduces three systems not commonly seen in the genre: <strong>Dump Events</strong> (random world events that shake up the economy), an <strong>Overflow Mechanic</strong> (a storage cap that rewards aggressive spending), and <strong>Junk Fusion</strong> (combine Contraptions for guaranteed progression instead of pure gacha luck).</p>
+
+  <div class="callout">
+    <strong>Design pillar:</strong> Every system should feel like something you'd actually find at a junkyard — chaotic, layered, and full of surprise value hiding under the rust.
+  </div>
+
+  <h4>One-Line Pitch</h4>
+  <p>Buy Scavengers → Dig through junk → Build an empire from nothing → Prestige harder than anyone thought possible.</p>
+
+  <h4>Key Differentiators</h4>
+  <ul class="checklist">
+    <li class="done">Three genuinely new systems not seen in comparable titles</li>
+    <li class="done">Junkyard aesthetic with personality — not generic number clicker</li>
+    <li class="done">Gacha with a guaranteed fallback (Junk Fusion) reduces frustration</li>
+    <li class="done">Live world economy shifts from Dump Events keep long sessions fresh</li>
+    <li class="done">8 distinct currencies across progression stages — clear escalation</li>
+  </ul>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §02 CORE LOOP -->
+<div class="section">
+  <p class="section-eyebrow">§02 — Core Loop</p>
+  <h2>The Game Loop</h2>
+
+  <div class="loop-box">
+    <div class="loop-step">Buy Scavengers</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-step">Generate Scrap</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-step">Buy Upgrades</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-step">Find Contraptions</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-step">Hit Overflow</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-step">Prestige</div>
+    <div class="loop-arrow">→</div>
+    <div class="loop-step">New Layer</div>
+    <p class="loop-label">// Repeat with stronger multipliers each cycle</p>
+  </div>
+
+  <h3>Session Style</h3>
+  <p><strong>Active bursts:</strong> Upgrades, Contraption rolling, Dump Events, and Overflow management reward short focused sessions. <strong>Idle-friendly:</strong> Scavengers generate Scrap passively even when the player is offline, so returning players always have something to spend.</p>
+
+  <h3>Progression Gate Summary</h3>
+  <table class="scav-table">
+    <thead>
+      <tr><th>Stage</th><th>Gate</th><th>What Unlocks</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Early</td><td>First 1,000 Scrap</td><td>Dumpster Divers, first Upgrades</td></tr>
+      <tr><td>Mid-Early</td><td>First Prestige</td><td>Automation, Contraptions, Sludge, Dump Events</td></tr>
+      <tr><td>Mid</td><td>Second Prestige</td><td>Overflow Mechanic, Black Market, Dumpster Bucks, Junk Fusion</td></tr>
+      <tr><td>Late</td><td>Third Prestige</td><td>Void Scrap, Mastercraft Contraptions, Junk Essence</td></tr>
+      <tr><td>End-game</td><td>Fourth Prestige</td><td>All systems at max, Void Dump layer content</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §03 CURRENCIES -->
+<div class="section">
+  <p class="section-eyebrow">§03 — Currencies</p>
+  <h2>All Currencies</h2>
+  <p>Junk Incremental uses 8 currencies across its progression layers. Each unlocks in sequence — players should never have access to all of them at once in the early game.</p>
+
+  <h3>Primary Currencies (available early)</h3>
+  <div class="currency-grid">
+    <div class="currency-card">
+      <span class="cc-tier cc-base">Base</span>
+      <span class="cc-icon">🔩</span>
+      <div class="cc-name">Scrap</div>
+      <div class="cc-desc">The primary resource. Generated passively by Scavengers. Spent on Upgrades, Scavengers, and Layer Gates. Roblox Plus gives +10% Scrap. Never hoard it — Overflow rewards spending.</div>
+    </div>
+    <div class="currency-card">
+      <span class="cc-tier cc-base">Base</span>
+      <span class="cc-icon">🎫</span>
+      <div class="cc-name">Trash Tokens</div>
+      <div class="cc-desc">Premium rolling currency. Used to roll Contraptions from junk piles and to trigger soft Rebirths for Scrap multipliers. Primary source: codes and Dump Events.</div>
+    </div>
+    <div class="currency-card">
+      <span class="cc-tier cc-base">Base</span>
+      <span class="cc-icon">⚙️</span>
+      <div class="cc-name">Rust Shards</div>
+      <div class="cc-desc">Crafting currency. Used to enchant and level up Contraptions, and as the cost fuel for Junk Fusions. Focus on your best Contraption before spreading Shards around.</div>
+    </div>
+  </div>
+
+  <h3>Mid-Game Currencies (unlocked at Prestige 1–2)</h3>
+  <div class="currency-grid">
+    <div class="currency-card">
+      <span class="cc-tier cc-mid">Mid</span>
+      <span class="cc-icon">🧪</span>
+      <div class="cc-name">Sludge</div>
+      <div class="cc-desc">Unlocked alongside Contraptions at first Prestige. Acts as a parallel income track to Scrap. Contraptions can have Sludge multiplier bonuses. Think of it as Scrap's dirtier twin.</div>
+    </div>
+    <div class="currency-card">
+      <span class="cc-tier cc-mid">Mid</span>
+      <span class="cc-icon">💵</span>
+      <div class="cc-name">Dumpster Bucks</div>
+      <div class="cc-desc">Earned from Dump Events and Overflow triggers. Spent exclusively at the Black Market for special rotating deals — rare Contraptions, Upgrade discounts, and bonus Trash Tokens.</div>
+    </div>
+    <div class="currency-card">
+      <span class="cc-tier cc-mid">Mid</span>
+      <span class="cc-icon">🏚️</span>
+      <div class="cc-name">Salvage</div>
+      <div class="cc-desc">Per-Prestige currency awarded when you reset. Amount based on how far you progressed before resetting. Spent on Layer-exclusive upgrades and passive permanent bonuses that survive all resets.</div>
+    </div>
+  </div>
+
+  <h3>Late-Game Currencies (Prestige 3+)</h3>
+  <div class="currency-grid">
+    <div class="currency-card">
+      <span class="cc-tier cc-late">Late</span>
+      <span class="cc-icon">✨</span>
+      <div class="cc-name">Void Scrap</div>
+      <div class="cc-desc">Late-game premium resource introduced at the Void Dump layer. Roblox Plus players earn +10% Void Scrap. Powers the highest-tier Contraption upgrades and Void Salvager units.</div>
+    </div>
+    <div class="currency-card">
+      <span class="cc-tier cc-late">Late</span>
+      <span class="cc-icon">💠</span>
+      <div class="cc-name">Junk Essence</div>
+      <div class="cc-desc">Ultra-rare byproduct of Mastercraft-tier Fusions. Only produced when fusing two Mastercraft Contraptions. Spent on Void-tier upgrades and unlocking the final prestige layer content.</div>
+    </div>
+  </div>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §04 SCAVENGERS -->
+<div class="section">
+  <p class="section-eyebrow">§04 — Scavengers</p>
+  <h2>Production Units</h2>
+  <p>Scavengers are the backbone of Scrap income. Each tier is dramatically more efficient but costs exponentially more. The goal is always to push to the next tier, not to max out the current one.</p>
+
+  <table class="scav-table">
+    <thead>
+      <tr>
+        <th>Unit</th><th>Icon</th><th>Income Type</th><th>Unlock Stage</th><th>Special Trait</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Drifter</strong></td>
+        <td>🧍</td>
+        <td>Scrap (slow)</td>
+        <td>Start</td>
+        <td>None. Your first friend in the junk.</td>
+      </tr>
+      <tr>
+        <td><strong>Dumpster Diver</strong></td>
+        <td>🤸</td>
+        <td>Scrap ×10</td>
+        <td>Early</td>
+        <td>10% chance to find a bonus Trash Token per 100 Scrap earned.</td>
+      </tr>
+      <tr>
+        <td><strong>Junk Hound</strong></td>
+        <td>🐕</td>
+        <td>Scrap ×50</td>
+        <td>Early–Mid</td>
+        <td>Passively increases Event Luck stat. Sniffs out bonus Contrapart finds during Treasure Hunt events.</td>
+      </tr>
+      <tr>
+        <td><strong>Rust Trader</strong></td>
+        <td>🧑‍🔧</td>
+        <td>Scrap + Dumpster Bucks</td>
+        <td>Mid (Prestige 2)</td>
+        <td>Dual income: generates both Scrap and Dumpster Bucks simultaneously. Essential for Black Market use.</td>
+      </tr>
+      <tr>
+        <td><strong>Scrapyard Foreman</strong></td>
+        <td>👷</td>
+        <td>Multiplies all units ×3</td>
+        <td>Late</td>
+        <td>Each Foreman multiplies total output of all other Scavengers. First one doubles everything.</td>
+      </tr>
+      <tr>
+        <td><strong>Void Salvager</strong></td>
+        <td>👻</td>
+        <td>Void Scrap</td>
+        <td>Very Late (Prestige 3)</td>
+        <td>Generates Void Scrap passively. Only becomes available after the Void Dump layer unlocks.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Balance note:</strong> Each unit should feel 8–12× more valuable than the previous at the time it unlocks. If players can max the previous tier before buying the next, the cost scaling needs to increase.
+  </div>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §05 UPGRADES -->
+<div class="section">
+  <p class="section-eyebrow">§05 — Upgrades</p>
+  <h2>Upgrade System</h2>
+  <p>Hundreds of upgrades organized into 6 priority categories. Players should be steered toward <strong>Scrap Multipliers</strong> and <strong>Automation</strong> first — flat gains feel good early but fall off hard at mid-game walls.</p>
+
+  <div style="margin: 20px 0;">
+    <div class="tier-row">
+      <div class="tier-badge tier-s">S</div>
+      <div class="tier-content">
+        <div class="tier-name">Scrap Multipliers</div>
+        <div class="tier-desc">Multiply total Scrap income. Scale better than flat gains once the first exponential wall appears. Always prioritize these over buying more Scavengers at a plateau.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-s">S</div>
+      <div class="tier-content">
+        <div class="tier-name">Automation</div>
+        <div class="tier-desc">Unlocked after first Prestige. Auto-purchases units and runs passive actions. Without automation, the player must manually trigger everything — a deliberate early-game constraint.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-a">A</div>
+      <div class="tier-content">
+        <div class="tier-name">Scavenger Production</div>
+        <div class="tier-desc">Increases individual unit efficiency and unlock costs. Highest priority in the base layer before multipliers kick in.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-a">A</div>
+      <div class="tier-content">
+        <div class="tier-name">Contraption Synergy</div>
+        <div class="tier-desc">Boost Contraption roll speed, roll luck, and level cap. Buy before any heavy rolling session — they dramatically improve cost-per-stat efficiency.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-a">A</div>
+      <div class="tier-content">
+        <div class="tier-name">Event Upgrades</div>
+        <div class="tier-desc">Improve Dump Event rewards, duration, and frequency. Particularly strong if players engage with events actively — passive players get less value here.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-b">B</div>
+      <div class="tier-content">
+        <div class="tier-name">Overflow Upgrades</div>
+        <div class="tier-desc">Increase Storage Cap, Overflow Multiplier, and Point conversion rate. Primarily useful mid-to-late game when large Scrap reserves become available.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-b">B</div>
+      <div class="tier-content">
+        <div class="tier-name">Layer Gates</div>
+        <div class="tier-desc">One-time purchases to unlock the next Prestige Layer. Buy when everything else has plateaued — don't race toward them at the expense of Multiplier and Automation upgrades.</div>
+      </div>
+    </div>
+    <div class="tier-row">
+      <div class="tier-badge tier-c">C</div>
+      <div class="tier-content">
+        <div class="tier-name">Cosmetic / Luxury</div>
+        <div class="tier-desc">Visual upgrades, title changes, junkyard theming. No mechanical impact. Delay indefinitely unless the player specifically enjoys collecting them.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §06 CONTRAPTIONS -->
+<div class="section">
+  <p class="section-eyebrow">§06 — Contraptions</p>
+  <h2>Contraptions System</h2>
+  <p>Contraptions are the Junk Incremental equivalent of a gacha skill system. Instead of magical artifacts, they're <em>weird machines built from scrap</em> — a misaligned pulley, a magnetic crane arm, a leaking barrel that somehow boosts output. Roll them with Trash Tokens, keep the ones that fix your current bottleneck, level them with Rust Shards.</p>
+
+  <h3>Rarity Tiers</h3>
+  <div class="rarity-grid">
+    <div class="rarity-card r-rusted">
+      <span class="r-icon">🔧</span>
+      <div class="r-name">Rusted</div>
+      <div class="r-sub">Common — sell or fuse early on</div>
+    </div>
+    <div class="rarity-card r-bent">
+      <span class="r-icon">🪝</span>
+      <div class="r-name">Bent</div>
+      <div class="r-sub">Uncommon — keep Scrap multipliers</div>
+    </div>
+    <div class="rarity-card r-functional">
+      <span class="r-icon">⚙️</span>
+      <div class="r-name">Functional</div>
+      <div class="r-sub">Rare — good mid-game bridge</div>
+    </div>
+    <div class="rarity-card r-custom">
+      <span class="r-icon">🔩</span>
+      <div class="r-name">Custom</div>
+      <div class="r-sub">Epic — long-term keepers</div>
+    </div>
+    <div class="rarity-card r-mastercraft">
+      <span class="r-icon">👑</span>
+      <div class="r-name">Mastercraft</div>
+      <div class="r-sub">Legendary — best-in-slot</div>
+    </div>
+  </div>
+
+  <h3>Contraption Stat Types</h3>
+  <div class="stats-grid">
+    <div class="stat-item key">
+      <div class="stat-name">📈 Scrap Income</div>
+      <div class="stat-desc">Best when blocked by low income</div>
+    </div>
+    <div class="stat-item key">
+      <div class="stat-name">💸 Cost Reduction</div>
+      <div class="stat-desc">Best when price curve is the wall</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-name">🎲 Event Luck</div>
+      <div class="stat-desc">Best before major Dump Events</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-name">🌊 Overflow Mult.</div>
+      <div class="stat-desc">Best with high storage + Overflow builds</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-name">🧪 Sludge Gain</div>
+      <div class="stat-desc">Best when Sludge is the active bottleneck</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-name">⚗️ Fusion Power</div>
+      <div class="stat-desc">Improves Junk Fusion upgrade chances</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-name">🎟️ Token Find</div>
+      <div class="stat-desc">Passive chance of bonus Trash Tokens</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-name">✨ Void Rate</div>
+      <div class="stat-desc">Late-game Void Scrap multiplier</div>
+    </div>
+  </div>
+
+  <h3>Contraption Rolling Rules</h3>
+  <ul class="checklist">
+    <li class="done">Always activate roll speed / luck buffs before batch rolling</li>
+    <li class="done">Focus Rust Shards on one best Contraption before leveling others</li>
+    <li class="done">Fuse duplicate Rusted / Bent Contraptions rather than just selling them</li>
+    <li class="done">Rarity matters less than the stat type — a Functional Cost Reduction &gt; Mastercraft Void Rate in mid-game</li>
+    <li>Don't hoard Trash Tokens indefinitely — roll during luck windows</li>
+  </ul>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §07 DUMP EVENTS - UNIQUE -->
+<div class="unique-block">
+  <div class="unique-number">01</div>
+  <p class="section-eyebrow">§07 — Unique System</p>
+  <h3>Dump Events</h3>
+  <p>Every few minutes, a random Dump Event triggers and temporarily reshapes the game's economy. Events create high-stakes decision windows — the player has to respond, not just watch numbers. This system has no direct equivalent in standard incremental games.</p>
+
+  <div class="callout">
+    <strong>Design goal:</strong> Events should feel like a news flash — immediate, impactful, and over before you've fully prepared. The player should occasionally miss one and feel the absence of the reward.
+  </div>
+
+  <div class="event-list">
+    <div class="event-item">
+      <div class="event-icon">🔥</div>
+      <div>
+        <div class="event-name">Dumpster Fire <span class="event-duration">// 2 min</span></div>
+        <div class="event-desc">A pile spontaneously ignites. Scrap income triples for the event duration, but 2–3 random Upgrades take "heat damage" and temporarily de-activate until repaired. Repair costs Scrap — a calculated risk.</div>
+        <div class="event-reward">Reward: ×3 Scrap income → Dumpster Bucks for surviving</div>
+      </div>
+    </div>
+    <div class="event-item">
+      <div class="event-icon">🗺️</div>
+      <div>
+        <div class="event-name">Treasure Hunt <span class="event-duration">// 3 min</span></div>
+        <div class="event-desc">A marked section of the junkyard briefly turns interactive. Players who click on glowing scrap piles find bonus Trash Tokens, Rust Shards, and occasionally a free Contraption roll. Idle players get a small passive reward; active players get much more.</div>
+        <div class="event-reward">Reward: Trash Tokens, Rust Shards, chance at free Contraption</div>
+      </div>
+    </div>
+    <div class="event-item">
+      <div class="event-icon">🐀</div>
+      <div>
+        <div class="event-name">Rat Infestation <span class="event-duration">// 4 min</span></div>
+        <div class="event-desc">A horde of rats invades and steals 1% of Scrap per second. Players who actively "exterminate" (clicking a pest button) earn Dumpster Bucks per rat caught and stop the drain early. Idle players just take the loss.</div>
+        <div class="event-reward">Reward: Dumpster Bucks per exterminated rat</div>
+      </div>
+    </div>
+    <div class="event-item">
+      <div class="event-icon">📦</div>
+      <div>
+        <div class="event-name">Trash Avalanche <span class="event-duration">// Instant</span></div>
+        <div class="event-desc">A massive wall of junk collapses and floods the yard. Instant one-time Scrap dump equal to 100× current Scrap/sec income. No interaction required — a pure free bonus that rewards keeping income high.</div>
+        <div class="event-reward">Reward: Instant +100s of Scrap income</div>
+      </div>
+    </div>
+    <div class="event-item">
+      <div class="event-icon">🕵️</div>
+      <div>
+        <div class="event-name">Black Market Visit <span class="event-duration">// 5 min</span></div>
+        <div class="event-desc">A mysterious merchant pulls up with a truck. Opens the Black Market shop for 5 minutes — rotating deals on rare Contraptions, bulk Trash Tokens, Upgrade discounts, and Rust Shard packs. Only purchasable with Dumpster Bucks.</div>
+        <div class="event-reward">Reward: Access to exclusive shop — spend Dumpster Bucks</div>
+      </div>
+    </div>
+    <div class="event-item">
+      <div class="event-icon">⚡</div>
+      <div>
+        <div class="event-name">Scrap Surge <span class="event-duration">// 1 min</span></div>
+        <div class="event-desc">A brief power surge causes all Scavengers to work at 10× speed. Short window — active players should spend Scrap immediately to trigger Overflow. Idle players often miss the window entirely.</div>
+        <div class="event-reward">Reward: ×10 Scavenger speed — trigger Overflow if ready</div>
+      </div>
+    </div>
+  </div>
+
+  <h4>Event Frequency &amp; Scaling</h4>
+  <table class="scav-table">
+    <thead><tr><th>Layer</th><th>Event Interval</th><th>Concurrent Events</th><th>Scaling</th></tr></thead>
+    <tbody>
+      <tr><td>Scrapyard (L1)</td><td>No events yet</td><td>0</td><td>—</td></tr>
+      <tr><td>Recycling Plant (L2)</td><td>Every 6–8 min</td><td>1 at a time</td><td>Base rewards</td></tr>
+      <tr><td>Junk Empire (L3)</td><td>Every 4–5 min</td><td>Up to 2</td><td>1.5× rewards</td></tr>
+      <tr><td>Void Dump (L4)</td><td>Every 2–3 min</td><td>Up to 3</td><td>3× rewards</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §08 OVERFLOW -->
+<div class="unique-block">
+  <div class="unique-number">02</div>
+  <p class="section-eyebrow">§08 — Unique System</p>
+  <h3>Overflow Mechanic</h3>
+  <p>Junk Incremental introduces a <strong>Storage Cap</strong> on Scrap. When your Scrap reaches the cap, instead of income stopping, it enters <em>Overflow Mode</em> — excess Scrap converts into <strong>Overflow Points</strong> that can be detonated for burst bonuses. This punishes passive hoarding and rewards active play.</p>
+
+  <div class="overflow-diagram">
+    <div class="bar"><span class="bar-label">Normal earning:</span><div class="bar-fill" style="width:55%">Scrap income</div></div>
+    <div class="bar"><span class="bar-label">Nearing cap:</span><div class="bar-fill" style="width:80%">Scrap income (cap approaching)</div></div>
+    <div class="bar"><span class="bar-label">Overflow mode:</span><div class="bar-fill bar-overflow" style="width:100%">→ Overflow Points accumulating</div></div>
+    <div class="bar"><span class="bar-label">After detonation:</span><div class="bar-fill" style="width:30%; background:#4A7A3A">Massive bonus + reset</div></div>
+    <div class="overflow-note">// Storage Cap increases via upgrades. Overflow Points detonation = massive Scrap + Dumpster Bucks burst.</div>
+  </div>
+
+  <h4>Overflow Rules</h4>
+  <ul class="checklist">
+    <li class="done">Storage Cap starts at 10,000 Scrap — expanded by Overflow upgrades</li>
+    <li class="done">Once cap is hit, all income converts 1:1 into Overflow Points</li>
+    <li class="done">Detonate anytime — converts all Points into instant reward burst</li>
+    <li class="done">Detonation reward scales with: Points × Overflow Multiplier stat</li>
+    <li class="done">Scrap Surge events + high Storage Cap = massive planned detonations</li>
+    <li>Contraptions with Overflow Multiplier stat dramatically increase reward</li>
+  </ul>
+
+  <h4>Overflow Upgrade Path</h4>
+  <table class="scav-table">
+    <thead><tr><th>Upgrade</th><th>Effect</th><th>Priority</th></tr></thead>
+    <tbody>
+      <tr><td>Reinforced Storage</td><td>+50% Storage Cap</td><td><span class="tag green">High</span></td></tr>
+      <tr><td>Pressure Conversion</td><td>+25% Overflow Multiplier</td><td><span class="tag green">High</span></td></tr>
+      <tr><td>Auto-Detonate Timer</td><td>Auto-detonates at cap (removes active play requirement)</td><td><span class="tag">Medium</span></td></tr>
+      <tr><td>Sludge Overflow</td><td>Detonations also grant Sludge based on Points</td><td><span class="tag">Medium</span></td></tr>
+      <tr><td>Overflow Echo</td><td>After detonation, 10% of Points survive for next cycle</td><td><span class="tag">Late</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §09 JUNK FUSION -->
+<div class="unique-block">
+  <div class="unique-number">03</div>
+  <p class="section-eyebrow">§09 — Unique System</p>
+  <h3>Junk Fusion</h3>
+  <p>Pure gacha can feel punishing — bad luck is unrecoverable. Junk Fusion solves this by letting players combine two Contraptions for a <em>guaranteed result</em>. You always get something; the variance is only in how good it is. This means committed grinders always progress, regardless of roll luck.</p>
+
+  <div class="callout">
+    <strong>Design goal:</strong> Players who roll a dozen Rusted duplicates should feel empowered, not stuck. Fusion turns junk dupes into a crafting pipeline.
+  </div>
+
+  <h4>Fusion Probability Table</h4>
+  <table class="fusion-table">
+    <thead>
+      <tr><th>Input Pair</th><th>Result: One Tier Higher</th><th>Result: Same Tier</th><th>Cost (Rust Shards)</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Rusted + Rusted</td>
+        <td><span class="chance high">35%</span> → Bent</td>
+        <td><span class="chance high">65%</span> → Rusted</td>
+        <td>50 Shards</td>
+      </tr>
+      <tr>
+        <td>Bent + Bent</td>
+        <td><span class="chance med">25%</span> → Functional</td>
+        <td><span class="chance high">75%</span> → Bent</td>
+        <td>150 Shards</td>
+      </tr>
+      <tr>
+        <td>Functional + Functional</td>
+        <td><span class="chance med">20%</span> → Custom</td>
+        <td><span class="chance high">80%</span> → Functional</td>
+        <td>400 Shards</td>
+      </tr>
+      <tr>
+        <td>Custom + Custom</td>
+        <td><span class="chance low">12%</span> → Mastercraft</td>
+        <td><span class="chance med">88%</span> → Custom</td>
+        <td>1,200 Shards</td>
+      </tr>
+      <tr>
+        <td>Mastercraft + Mastercraft</td>
+        <td><span class="chance low">3%</span> → Junk Essence (ultra-rare)</td>
+        <td><span class="chance high">97%</span> → Mastercraft</td>
+        <td>5,000 Shards + 1 Void Scrap</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h4>Fusion Power Stat</h4>
+  <p>The <strong>Fusion Power</strong> stat (found on specific Contraptions and Upgrades) increases the tier-up chance across all fusions. For example, +10 Fusion Power shifts all probabilities up by 10 percentage points. This gives dedicated "Fusion builders" a distinct and rewarding playstyle.</p>
+
+  <h4>Fusion Rules</h4>
+  <ul class="checklist">
+    <li class="done">Both input Contraptions must be the same rarity tier</li>
+    <li class="done">Stat type of result is always re-rolled randomly (not inherited from inputs)</li>
+    <li class="done">Fusing destroys both inputs regardless of outcome</li>
+    <li class="done">Fusion Power stat from Contraptions and Upgrades raises tier-up %; stacks additively</li>
+    <li>Level of input Contraptions does not affect Fusion probability (avoid confusion)</li>
+    <li>The result Contraption always starts at level 1, regardless of input levels</li>
+  </ul>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §10 PRESTIGE & LAYERS -->
+<div class="section">
+  <p class="section-eyebrow">§10 — Prestige &amp; Layers</p>
+  <h2>Prestige System &amp; Layers</h2>
+  <p>Junk Incremental uses a two-track reset system: <strong>Soft Rebirth</strong> (cheap, minor reset, Scrap multiplier gain) and <strong>Hard Prestige</strong> (full reset, unlocks new layers, awards Salvage). Only Prestige unlocks new content.</p>
+
+  <h3>Soft Rebirth vs Hard Prestige</h3>
+  <table class="scav-table">
+    <thead><tr><th>Type</th><th>Cost</th><th>What Resets</th><th>Reward</th><th>Best Time</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Soft Rebirth</strong></td>
+        <td>Trash Tokens</td>
+        <td>Scrap only, Scavengers preserved</td>
+        <td>+X% Scrap multiplier (permanent)</td>
+        <td>When Scrap income feels slow and Tokens are surplus</td>
+      </tr>
+      <tr>
+        <td><strong>Hard Prestige</strong></td>
+        <td>Layer Gate upgrade</td>
+        <td>Scrap, Scavengers, most Upgrades</td>
+        <td>Salvage currency + Layer unlock</td>
+        <td>When upgrade costs take longer than the reset bonus saves</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Layer Breakdown</h3>
+
+  <div class="layer-block">
+    <div class="layer-header">
+      <div class="layer-num">L1</div>
+      <div>
+        <div class="layer-title">The Scrapyard</div>
+        <div style="font-size:12px; color: var(--muted);">Base Layer — available from start</div>
+      </div>
+      <div class="layer-unlock">No unlock required</div>
+    </div>
+    <div class="layer-body">
+      <p>The starting environment. Players have Drifters, Dumpster Divers, and basic Upgrades. No automation — everything is manual. No events, no Contraptions. The goal is to reach the Storage Cap and learn the Overflow concept before the first Prestige.</p>
+      <ul>
+        <li>Buy Drifters and Dumpster Divers</li>
+        <li>Spend Scrap on Scrap Multiplier upgrades</li>
+        <li>Hit Storage Cap for first time</li>
+        <li>Save Trash Tokens (don't roll yet)</li>
+        <li>Reach Layer Gate cost threshold</li>
+        <li>Unlock Hard Prestige button</li>
+      </ul>
+      <div class="layer-currencies">
+        <span class="layer-cur-tag">🔩 Scrap</span>
+        <span class="layer-cur-tag">🎫 Trash Tokens</span>
+        <span class="layer-cur-tag">⚙️ Rust Shards</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="layer-block">
+    <div class="layer-header">
+      <div class="layer-num">L2</div>
+      <div>
+        <div class="layer-title">Recycling Plant</div>
+        <div style="font-size:12px; color: var(--muted);">First Prestige Layer</div>
+      </div>
+      <div class="layer-unlock">Unlock: First Prestige</div>
+    </div>
+    <div class="layer-body">
+      <p>The game expands dramatically. Automation removes manual buying. Contraptions introduce a gacha loop. Sludge adds a secondary income track. Dump Events begin firing — the session suddenly feels alive.</p>
+      <ul>
+        <li>Automation upgrades unlock</li>
+        <li>Contraption rolling begins</li>
+        <li>Dump Events activate</li>
+        <li>Sludge currency introduced</li>
+        <li>Junk Hound Scavengers available</li>
+        <li>Overflow Mechanic hint system</li>
+      </ul>
+      <div class="layer-currencies">
+        <span class="layer-cur-tag">🔩 Scrap</span>
+        <span class="layer-cur-tag">🎫 Trash Tokens</span>
+        <span class="layer-cur-tag">⚙️ Rust Shards</span>
+        <span class="layer-cur-tag">🧪 Sludge</span>
+        <span class="layer-cur-tag">🏚️ Salvage</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="layer-block">
+    <div class="layer-header">
+      <div class="layer-num">L3</div>
+      <div>
+        <div class="layer-title">Junk Empire</div>
+        <div style="font-size:12px; color: var(--muted);">Second Prestige Layer</div>
+      </div>
+      <div class="layer-unlock">Unlock: Second Prestige</div>
+    </div>
+    <div class="layer-body">
+      <p>Mid-game systems fully open. Overflow Mechanic is now central to strategy. The Black Market opens during events. Junk Fusion becomes available. Rust Trader Scavengers generate Dumpster Bucks passively. The economy becomes complex and rewarding.</p>
+      <ul>
+        <li>Overflow Mechanic fully active</li>
+        <li>Black Market unlocks during events</li>
+        <li>Junk Fusion system available</li>
+        <li>Rust Trader Scavengers appear</li>
+        <li>Dumpster Bucks currency active</li>
+        <li>Custom &amp; Mastercraft Contraptions possible</li>
+      </ul>
+      <div class="layer-currencies">
+        <span class="layer-cur-tag">🔩 Scrap</span>
+        <span class="layer-cur-tag">🧪 Sludge</span>
+        <span class="layer-cur-tag">💵 Dumpster Bucks</span>
+        <span class="layer-cur-tag">🏚️ Salvage</span>
+        <span class="layer-cur-tag">⚙️ Rust Shards</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="layer-block">
+    <div class="layer-header">
+      <div class="layer-num">L4</div>
+      <div>
+        <div class="layer-title">The Void Dump</div>
+        <div style="font-size:12px; color: var(--muted);">Late-Game Layer</div>
+      </div>
+      <div class="layer-unlock">Unlock: Third Prestige</div>
+    </div>
+    <div class="layer-body">
+      <p>The endgame environment. Void Scrap and Junk Essence enter the economy. Events fire constantly. Void Salvager units produce Void Scrap passively. Mastercraft Fusion can yield Junk Essence. The goal is to optimize every system simultaneously for maximum output.</p>
+      <ul>
+        <li>Void Scrap currency active</li>
+        <li>Void Salvager units available</li>
+        <li>Junk Essence from Mastercraft Fusions</li>
+        <li>Events every 2–3 minutes</li>
+        <li>All Contraption rarities available</li>
+        <li>Scrapyard Foreman Scavengers</li>
+      </ul>
+      <div class="layer-currencies">
+        <span class="layer-cur-tag">🔩 Scrap</span>
+        <span class="layer-cur-tag">✨ Void Scrap</span>
+        <span class="layer-cur-tag">💠 Junk Essence</span>
+        <span class="layer-cur-tag">🧪 Sludge</span>
+        <span class="layer-cur-tag">💵 Dumpster Bucks</span>
+        <span class="layer-cur-tag">🏚️ Salvage</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §11 STATS -->
+<div class="section">
+  <p class="section-eyebrow">§11 — Stats</p>
+  <h2>Stats Reference</h2>
+  <p>Stats are tracked in-game across a dedicated panel. These are the dozens of stats a player can see and optimize. Key stats are high-priority indicators; supporting stats become relevant as layers unlock.</p>
+
+  <h3>Key Stats (track from start)</h3>
+  <div class="stats-grid">
+    <div class="stat-item key"><div class="stat-name">Scrap/sec</div><div class="stat-desc">Primary income health check</div></div>
+    <div class="stat-item key"><div class="stat-name">Scrap Multiplier</div><div class="stat-desc">Total multiplier stack on income</div></div>
+    <div class="stat-item key"><div class="stat-name">Overflow Multiplier</div><div class="stat-desc">Burst bonus from detonation</div></div>
+    <div class="stat-item key"><div class="stat-name">Contraption Luck</div><div class="stat-desc">Roll odds modifier</div></div>
+    <div class="stat-item key"><div class="stat-name">Contraption Speed</div><div class="stat-desc">Roll speed modifier</div></div>
+    <div class="stat-item key"><div class="stat-name">Fusion Power</div><div class="stat-desc">Tier-up % modifier for fusions</div></div>
+  </div>
+
+  <h3>Supporting Stats (unlock through progression)</h3>
+  <div class="stats-grid">
+    <div class="stat-item"><div class="stat-name">Contraption Bulk</div><div class="stat-desc">Volume during active roll sessions</div></div>
+    <div class="stat-item"><div class="stat-name">Event Luck</div><div class="stat-desc">Improves Dump Event rewards</div></div>
+    <div class="stat-item"><div class="stat-name">Event Frequency</div><div class="stat-desc">Reduces event cooldown time</div></div>
+    <div class="stat-item"><div class="stat-name">Sludge/sec</div><div class="stat-desc">Secondary income track</div></div>
+    <div class="stat-item"><div class="stat-name">Void Scrap Rate</div><div class="stat-desc">Late-game premium income</div></div>
+    <div class="stat-item"><div class="stat-name">Salvage Gain</div><div class="stat-desc">Prestige currency per reset</div></div>
+    <div class="stat-item"><div class="stat-name">Dumpster Bucks/event</div><div class="stat-desc">Black Market economy</div></div>
+    <div class="stat-item"><div class="stat-name">Scavenger Efficiency</div><div class="stat-desc">Per-unit output modifier</div></div>
+    <div class="stat-item"><div class="stat-name">Storage Cap</div><div class="stat-desc">Overflow trigger threshold</div></div>
+    <div class="stat-item"><div class="stat-name">Overflow Points/sec</div><div class="stat-desc">Overflow accumulation rate</div></div>
+    <div class="stat-item"><div class="stat-name">Rebirth Multiplier</div><div class="stat-desc">Stacking Soft Rebirth bonus</div></div>
+    <div class="stat-item"><div class="stat-name">Junk Essence Chance</div><div class="stat-desc">Ultra-fusion probability modifier</div></div>
+  </div>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §12 BONUSES -->
+<div class="section">
+  <p class="section-eyebrow">§12 — Bonuses &amp; Perks</p>
+  <h2>Free Permanent Bonuses</h2>
+  <p>Players can unlock permanent bonuses by connecting with the game's community. All bonuses are free — they don't require spending Robux.</p>
+
+  <div class="bonus-rows">
+    <div class="bonus-row">
+      <div style="font-size:20px">💎</div>
+      <div class="bonus-source">
+        Roblox Plus / Premium subscription
+        <small>Active premium status on Roblox account</small>
+      </div>
+      <div class="bonus-amount">+10% Scrap<br>+10% Void Scrap</div>
+    </div>
+    <div class="bonus-row">
+      <div style="font-size:20px">👥</div>
+      <div class="bonus-source">
+        Join Group + Like the game
+        <small>Roblox group membership and game like</small>
+      </div>
+      <div class="bonus-amount">+10% Contraption Speed</div>
+    </div>
+    <div class="bonus-row">
+      <div style="font-size:20px">🎉</div>
+      <div class="bonus-source">
+        Join the Discord server
+        <small>Official community server membership</small>
+      </div>
+      <div class="bonus-amount">+10% Event Luck</div>
+    </div>
+    <div class="bonus-row">
+      <div style="font-size:20px">⚗️</div>
+      <div class="bonus-source">
+        Special Community Code (one-time, from Discord)
+        <small>Redeem in Special Code box in Shop</small>
+      </div>
+      <div class="bonus-amount">+10% Contraption Luck<br><span style="font-size:11px;">Permanent</span></div>
+    </div>
+  </div>
+
+  <h3>Gamepass Value Tiers</h3>
+  <table class="scav-table">
+    <thead><tr><th>Tier</th><th>Gamepass Type</th><th>Recommendation</th></tr></thead>
+    <tbody>
+      <tr><td><strong>S</strong></td><td>Permanent Scrap %, Contraption Luck, Overflow Multiplier</td><td>Worth it — permanent income improvement</td></tr>
+      <tr><td><strong>A</strong></td><td>Automation speed, Bulk roll bonus, Event frequency increase</td><td>Strong — saves significant time</td></tr>
+      <tr><td><strong>B</strong></td><td>Stage-specific boosts — best at one Layer, less useful after</td><td>Buy when you know you need it</td></tr>
+      <tr><td><strong>C</strong></td><td>Cosmetics, titles, visual scrapyard themes</td><td>Pure preference — no mechanical value</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §13 ROADMAP -->
+<div class="section">
+  <p class="section-eyebrow">§13 — Roadmap</p>
+  <h2>Release Roadmap</h2>
+
+  <div class="roadmap">
+    <div class="road-item">
+      <div class="road-ver">v0.1</div>
+      <div>
+        <div class="road-title">Launch / Release <span class="tag rust">Priority</span></div>
+        <div class="road-features">Scrapyard (L1) + Recycling Plant (L2). All base currencies. Drifter, Dumpster Diver, Junk Hound units. Full Contraption system. Dump Events (4 types). Overflow Mechanic. Active codes on launch.</div>
+      </div>
+    </div>
+    <div class="road-item">
+      <div class="road-ver">v0.2</div>
+      <div>
+        <div class="road-title">Junk Empire Update</div>
+        <div class="road-features">Junk Empire (L3) unlock. Junk Fusion system. Black Market full shop. Rust Trader Scavengers. Dumpster Bucks economy. Two new Dump Event types. Balance pass based on community feedback.</div>
+      </div>
+    </div>
+    <div class="road-item">
+      <div class="road-ver">v0.3</div>
+      <div>
+        <div class="road-title">Void Dump Update</div>
+        <div class="road-features">Void Dump (L4). Void Scrap + Junk Essence currencies. Void Salvager units. Mastercraft+ Contraption tiers. Scrapyard Foreman Scavengers. Upgraded Overflow with Echo mechanic.</div>
+      </div>
+    </div>
+    <div class="road-item">
+      <div class="road-ver">v0.4</div>
+      <div>
+        <div class="road-title">Events Expansion</div>
+        <div class="road-features">Four new Dump Event types. Seasonal event variants. Event quest system — complete event challenges for exclusive cosmetic rewards. Event Luck stat overhaul with deeper synergies.</div>
+      </div>
+    </div>
+    <div class="road-item">
+      <div class="road-ver">v0.5</div>
+      <div>
+        <div class="road-title">Community Update</div>
+        <div class="road-features">Leaderboards. Guild / Crew system for group Prestige bonuses. Code milestone system tied to total player count. Community challenges with shared global rewards. Content from community submissions.</div>
+      </div>
+    </div>
+    <div class="road-item">
+      <div class="road-ver">v1.0</div>
+      <div>
+        <div class="road-title">Full Release <span class="tag green">Target</span></div>
+        <div class="road-features">All 4 layers complete and balanced. Full mobile optimization. Final audio pass. All gamepasses finalized. Dedicated server infrastructure. Trailer released. Press / community outreach.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrap-divider"><span class="scrap-divider-icon">⚙ ⊷ ⚙ ⊷ ⚙</span></div>
+
+
+<!-- §14 QUICK REFERENCE -->
+<div class="section">
+  <p class="section-eyebrow">§14 — Quick Reference</p>
+  <h2>Early-Session Checklist</h2>
+  <p>For developers and testers — steps a new player should naturally take in their first session.</p>
+
+  <div class="code-block">
+    <span class="comment">// FIRST SESSION FLOW — JUNK INCREMENTAL</span><br>
+    <span class="key">01.</span> <span class="val">Open game → redeem all active codes before spending anything</span><br>
+    <span class="key">02.</span> <span class="val">Redeem community code in Special Code box (Contraption Luck bonus)</span><br>
+    <span class="key">03.</span> <span class="val">Buy first Drifters → watch Scrap income start</span><br>
+    <span class="key">04.</span> <span class="val">Prioritize Scrap Multiplier upgrades over flat Scavenger production</span><br>
+    <span class="key">05.</span> <span class="val">Let Scrap fill Storage Cap → observe Overflow Mode activating</span><br>
+    <span class="key">06.</span> <span class="val">Detonate first Overflow → feel the burst reward</span><br>
+    <span class="key">07.</span> <span class="val">Save Trash Tokens until Contraption system unlocks (post-Prestige)</span><br>
+    <span class="key">08.</span> <span class="val">Push toward Layer Gate cost to trigger first Hard Prestige</span><br>
+    <span class="key">09.</span> <span class="val">After Prestige → roll Contraptions with Luck buffs active</span><br>
+    <span class="key">10.</span> <span class="val">Engage first Dump Event → earn Dumpster Bucks</span>
+  </div>
+</div>
+
+
+<!-- FOOTER / CREDITS -->
+<div class="gdd-footer">
+  <div>
+    <h4>Credits Template</h4>
+    <div class="credits-line">
+      @YourUsername
+      <span class="credits-role">Owner &amp; Programmer</span>
+    </div>
+    <div class="credits-line">
+      @BuilderName
+      <span class="credits-role">Builder &amp; Environment</span>
+    </div>
+    <div class="credits-line">
+      @UIDesignerName
+      <span class="credits-role">UI Designer</span>
+    </div>
+    <div class="credits-line">
+      @BalancerName
+      <span class="credits-role">Balancer &amp; Economy</span>
+    </div>
+    <div class="credits-line">
+      @AudioName
+      <span class="credits-role">Audio &amp; SFX</span>
+    </div>
+  </div>
+  <div>
+    <h4>Document Info</h4>
+    <div class="credits-line">Document version: v1.0 — Initial Design</div>
+    <div class="credits-line">Platform: Roblox</div>
+    <div class="credits-line">Genre: Incremental / Idle Simulator</div>
+    <div class="credits-line">Target: Ages 10+ — incremental fans</div>
+    <div class="credits-line">Status: Pre-Production</div>
+    <div style="margin-top:16px; font-size:10px; color:var(--muted); line-height:1.6; letter-spacing:0.3px;">
+      This document is a design specification.<br>
+      All values, probabilities, and systems are<br>
+      subject to balance revisions during development.
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
